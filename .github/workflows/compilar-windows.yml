@@ -61,7 +61,17 @@ jobs:
       - name: Descargar ffmpeg
         shell: pwsh
         run: |
-          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          $urls = @("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+                    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip")
+          $ok = $false
+          foreach ($u in $urls) {
+            for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+              try { Invoke-WebRequest $u -OutFile ff.zip -ErrorAction Stop; $ok = $true }
+              catch { Write-Host "Falló $u (intento $i): $($_.Exception.Message)"; Start-Sleep -Seconds (5 * $i) }
+            }
+            if ($ok) { Write-Host "ffmpeg desde $u"; break }
+          }
+          if (-not $ok) { throw "No se pudo descargar ffmpeg" }
           Expand-Archive ff.zip ff
           Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg.exe
       - name: Compilar con PyInstaller
@@ -114,7 +124,17 @@ jobs:
       - name: Descargar ffmpeg
         shell: pwsh
         run: |
-          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          $urls = @("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+                    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip")
+          $ok = $false
+          foreach ($u in $urls) {
+            for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+              try { Invoke-WebRequest $u -OutFile ff.zip -ErrorAction Stop; $ok = $true }
+              catch { Write-Host "Falló $u (intento $i): $($_.Exception.Message)"; Start-Sleep -Seconds (5 * $i) }
+            }
+            if ($ok) { Write-Host "ffmpeg desde $u"; break }
+          }
+          if (-not $ok) { throw "No se pudo descargar ffmpeg" }
           Expand-Archive ff.zip ff
           Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg.exe
       - name: Compilar versión genérica (sin estaciones, Telegram ni correo)
