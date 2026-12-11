@@ -66,10 +66,11 @@ begin
   if CurUninstallStep = usPostUninstall then
   begin
     DataDir := ExpandConstant('{userappdata}\Monitor Al Aire');
-    if DirExists(DataDir) then
-      if MsgBox('¿Borrar también la configuración (estaciones, Telegram y correo)?' + #13#10 +
+    { En desinstalación silenciosa no se pregunta y se conserva la configuración }
+    if DirExists(DataDir) and not UninstallSilent then
+      if SuppressibleMsgBox('¿Borrar también la configuración (estaciones, Telegram y correo)?' + #13#10 +
                 'Si vas a reinstalar el programa, elige No para conservarla.',
-                mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+                mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
         DelTree(DataDir, True, True, True);
   end;
 end;
