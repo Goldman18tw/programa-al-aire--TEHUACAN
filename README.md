@@ -39,6 +39,8 @@ En **Releases → "Monitor Al Aire - Instalador para otras PC"**:
 Al abrirlo por primera vez aparece una bienvenida con 3 pasos: agregar estaciones,
 Telegram (opcional) y correo (opcional).
 
+![Bienvenida](capturas/bienvenida.png)
+
 > Windows puede mostrar "Windows protegió su PC" porque el instalador no está
 > firmado digitalmente: da clic en **Más información → Ejecutar de todas formas**.
 
