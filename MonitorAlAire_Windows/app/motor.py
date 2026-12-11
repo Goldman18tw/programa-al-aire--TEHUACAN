@@ -51,7 +51,14 @@ else:
     # versión portátil: <carpeta>/app/motor.py, con <carpeta>/ffmpeg y <carpeta>/python
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
     ROOT_DIR = os.path.dirname(APP_DIR)
-DATA_DIR = os.path.join(ROOT_DIR, "datos")
+# Instalado con el instalador (marca "instalado.flag" junto al .exe): los datos de
+# cada usuario van en %APPDATA%\Monitor Al Aire, así sobreviven a actualizaciones
+# y desinstalaciones. Versión portátil / .zip: en la carpeta "datos" del programa.
+INSTALLED = os.path.exists(os.path.join(ROOT_DIR, "instalado.flag"))
+if INSTALLED and os.environ.get("APPDATA"):
+    DATA_DIR = os.path.join(os.environ["APPDATA"], "Monitor Al Aire")
+else:
+    DATA_DIR = os.path.join(ROOT_DIR, "datos")
 os.makedirs(DATA_DIR, exist_ok=True)
 
 CONFIG_FILE = os.path.join(DATA_DIR, "config_monitor.json")
@@ -106,8 +113,11 @@ def new_id() -> str:
 
 def load_config() -> dict:
     cfg = {}
-    # La primera vez se cargan las estaciones que trae el programa
+    # La primera vez se cargan las estaciones que trae el programa (si trae alguna;
+    # la edición genérica no trae ninguna)
     path = CONFIG_FILE if os.path.exists(CONFIG_FILE) else INITIAL_FILE
+    if not os.path.exists(path):
+        cfg["version"] = 3
     if os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -154,12 +164,6 @@ def migrate_config(cfg: dict) -> bool:
     """Completa una configuración vieja con lo que trae el programa (Telegram,
     correo, correos por estación, streams nuevos) sin borrar nada del usuario."""
     ver = int(cfg.get("version", 1))
-    if ver < 3:
-        # v3: Shoutcast 2 de Chignahuapan manda su página web en "/"; "/;" siempre da audio
-        for st in cfg.get("estaciones", []):
-            for x in st.get("streams", []):
-                if x.get("url", "").rstrip("/") == "http://148.228.50.33:8000":
-                    x["url"] = "http://148.228.50.33:8000/;"
     if ver >= 2 or not os.path.exists(INITIAL_FILE):
         if ver < 3:
             cfg["version"] = 3
@@ -564,7 +568,7 @@ class StreamMonitor:
             return h
         h = {"User-Agent": USER_AGENT, "Accept": "*/*",
              "Accept-Language": "es-MX,es;q=0.9,en;q=0.8", "Icy-MetaData": "0",
-             "Referer": "https://radiobuap.mx/", "Connection": "keep-alive"}
+             "Connection": "keep-alive"}
         if MONITOR_KEY:
             h["X-Monitor-Clave"] = MONITOR_KEY
         return h

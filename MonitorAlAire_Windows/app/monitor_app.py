@@ -994,33 +994,94 @@ class Banner(QLabel):
         self.hide()
 
 
+class WelcomeStep(QFrame):
+    def __init__(self, num: str, title: str, text: str, button: str, optional: bool, parent=None):
+        super().__init__(parent)
+        self.setObjectName("panel")
+        self.setMinimumWidth(220)
+        self.setMaximumWidth(320)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(20, 18, 20, 18)
+        v.setSpacing(8)
+        head = QHBoxLayout()
+        n = QLabel(num)
+        n.setFixedSize(30, 30)
+        n.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        n.setStyleSheet("background:#7C83FF;color:white;border-radius:15px;font-weight:700;font-size:14px;")
+        head.addWidget(n)
+        if optional:
+            o = QLabel("Opcional")
+            o.setStyleSheet("color:#8C96B5;font-size:12px;border:1px solid #263055;border-radius:9px;padding:2px 8px;")
+            head.addStretch(1)
+            head.addWidget(o)
+        else:
+            head.addStretch(1)
+        v.addLayout(head)
+        t = QLabel(title)
+        t.setObjectName("h2")
+        t.setWordWrap(True)
+        d = QLabel(text)
+        d.setObjectName("muted")
+        d.setWordWrap(True)
+        self.button = QPushButton(button)
+        self.button.setCursor(Qt.CursorShape.PointingHandCursor)
+        if optional:
+            self.button.setObjectName("ghost")
+        v.addWidget(t)
+        v.addWidget(d, 1)
+        v.addSpacing(4)
+        v.addWidget(self.button)
+
+
 class EmptyState(QWidget):
+    """Pantalla de bienvenida (cuando todavía no hay estaciones)."""
     create = Signal()
+    open_tab = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 8, 24, 24)
         lay.addStretch(1)
         self.icon = QLabel()
-        self.icon.setPixmap(make_icon("conectando").pixmap(QSize(96, 96)))
+        self.icon.setPixmap(make_icon("aire").pixmap(QSize(84, 84)))
         self.icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        t = QLabel("Aún no hay estaciones")
+        t = QLabel("Bienvenido a Monitor Al Aire")
         t.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        t.setStyleSheet('font-family:"Inter Display";font-size:24px;font-weight:600;color:#F2F5FF;')
-        s = QLabel("Crea tus estaciones y luego agrégale a cada una sus streams.")
+        t.setStyleSheet('font-family:"Inter Display";font-size:26px;font-weight:600;color:#F2F5FF;')
+        s = QLabel("Vigila los streams de tus estaciones y te avisa cuando una se sale del aire.\n"
+                   "Configúralo en 3 pasos:")
         s.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        s.setWordWrap(True)
         s.setStyleSheet("font-size:14px;color:#8C96B5;")
-        b = QPushButton("Crear estación")
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.clicked.connect(self.create.emit)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        row.addWidget(b)
-        row.addStretch(1)
         for wdg in (self.icon, t, s):
             lay.addWidget(wdg)
-        lay.addSpacing(10)
-        lay.addLayout(row)
+        lay.addSpacing(18)
+        steps = QHBoxLayout()
+        steps.setSpacing(16)
+        steps.addStretch(1)
+        s1 = WelcomeStep("1", "Agrega tus estaciones",
+                         "Crea cada estación con su nombre y pega la dirección (URL) de su stream. "
+                         "Puedes poner varios streams por estación (principal y respaldo).",
+                         "Crear estación", False)
+        s2 = WelcomeStep("2", "Alertas por Telegram",
+                         "Recibe un mensaje en tu celular cuando una estación se cae y cuando regresa.",
+                         "Configurar Telegram", True)
+        s3 = WelcomeStep("3", "Alertas por correo",
+                         "Manda un correo a las personas que elijas en cada estación.",
+                         "Configurar correo", True)
+        s1.button.clicked.connect(self.create.emit)
+        s2.button.clicked.connect(lambda: self.open_tab.emit(1))
+        s3.button.clicked.connect(lambda: self.open_tab.emit(2))
+        for st in (s1, s2, s3):
+            steps.addWidget(st)
+        steps.addStretch(1)
+        lay.addLayout(steps)
+        lay.addSpacing(14)
+        tip = QLabel("Puedes cambiar todo después en el botón ⚙ de arriba a la derecha.")
+        tip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        tip.setStyleSheet("font-size:12px;color:#5C6684;")
+        lay.addWidget(tip)
         lay.addStretch(2)
 
 
@@ -1053,6 +1114,7 @@ class MainWindow(QMainWindow):
         self.grid = StationGrid()
         self.empty = EmptyState()
         self.empty.create.connect(lambda: self.open_settings(new_station=True))
+        self.empty.open_tab.connect(lambda i: self.open_settings(tab=i))
         gw = QWidget()
         gl = QVBoxLayout(gw)
         gl.setContentsMargins(28, 14, 28, 28)
@@ -1124,10 +1186,12 @@ class MainWindow(QMainWindow):
             self.setWindowIcon(make_icon(tstate))
         self.tray.setToolTip(APP_NAME + ("\nFuera del aire: " + ", ".join(off) if off else "\nTodo al aire"))
 
-    def open_settings(self, new_station=False):
+    def open_settings(self, new_station=False, tab: int = 0):
         dlg = SettingsDialog(self.mon, self)
         if new_station:
             dlg.focus_new_station()
+        elif tab:
+            dlg.nav.setCurrentRow(tab)
         dlg.exec()
         self.refresh()
 
@@ -1606,10 +1670,15 @@ class SettingsDialog(QDialog):
         v.setSpacing(10)
         h1 = QLabel("Alertas por correo")
         h1.setObjectName("h1")
-        hint = QLabel("Se manda un correo cuando una estación sale del aire y cuando regresa.\n"
-                      "Los destinatarios se ponen en cada estación (pestaña Estaciones).\n"
-                      "Con Gmail usa una «contraseña de aplicación», no la contraseña normal.")
+        hint = QLabel("Se manda un correo cuando una estación sale del aire y cuando regresa.<br>"
+                      "Los destinatarios se ponen en cada estación (pestaña Estaciones).<br>"
+                      "Con Gmail usa una «contraseña de aplicación», no la contraseña normal: "
+                      "<a style='color:#9CA2FF' href='https://myaccount.google.com/apppasswords'>"
+                      "crear contraseña de aplicación</a> (requiere verificación en 2 pasos).")
         hint.setObjectName("muted")
+        hint.setTextFormat(Qt.TextFormat.RichText)
+        hint.setOpenExternalLinks(True)
+        hint.setWordWrap(True)
         v.addWidget(h1)
         v.addWidget(hint)
         c = self.mon.cfg["correo"]
@@ -1790,10 +1859,10 @@ def set_autostart(enable: bool) -> str | None:
         except OSError as e:
             return str(e)
     if getattr(sys, "frozen", False):
-        target, args = sys.executable, ""
+        target, args = sys.executable, "--minimizado"
     else:
         target = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-        args = f'"{os.path.abspath(__file__)}"'
+        args = f'"{os.path.abspath(__file__)}" --minimizado'
     icon = os.path.join(motor.APP_DIR, "icono.ico")
     q = lambda v: "'" + v.replace("'", "''") + "'"
     ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut({q(lnk)});"
@@ -1863,7 +1932,11 @@ def main():
     win = MainWindow(mon)
     server.newConnection.connect(lambda: (server.nextPendingConnection(), win.show_window()))
     dark_title_bar(win)
-    win.show()
+    if "--minimizado" in sys.argv and QSystemTrayIcon.isSystemTrayAvailable():
+        win.tray_hint_shown = True  # arranque con Windows: queda junto al reloj
+        win.anim.stop()
+    else:
+        win.show()
     # Prueba automática (la usa la compilación en GitHub): guarda una captura y sale
     if "--autoprueba" in sys.argv:
         out = sys.argv[sys.argv.index("--autoprueba") + 1]

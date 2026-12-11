@@ -21,6 +21,27 @@ Ya incluye todo, también ffmpeg.
 que falte: Python portátil, sus paquetes y ffmpeg. También crea un acceso
 directo en el Escritorio. Ver `MonitorAlAire_Windows/LEEME.txt`.
 
+## Instalar en otras PC (versión limpia)
+
+Para compartir el programa con otras personas usa la versión **limpia**: no trae
+estaciones, Telegram, correos ni direcciones; cada quien pone las suyas.
+
+En **Releases → "Monitor Al Aire - Instalador para otras PC"**:
+
+- **`MonitorAlAire_Instalador.exe`** (recomendado): ábrelo y sigue los pasos.
+  No pide permisos de administrador, crea el acceso directo en el Escritorio,
+  puede abrirse solo al iniciar Windows y se desinstala desde
+  *Configuración → Aplicaciones*. La configuración de cada usuario se guarda en
+  `%APPDATA%\Monitor Al Aire`.
+- **`MonitorAlAire_Portatil.zip`**: sin instalar; se descomprime y se abre
+  `MonitorAlAire.exe`. La configuración queda en la carpeta `datos`.
+
+Al abrirlo por primera vez aparece una bienvenida con 3 pasos: agregar estaciones,
+Telegram (opcional) y correo (opcional).
+
+> Windows puede mostrar "Windows protegió su PC" porque el instalador no está
+> firmado digitalmente: da clic en **Más información → Ejecutar de todas formas**.
+
 ## Cómo se usa
 
 - **Engrane → Estaciones**: primero crea la estación y luego agrégale sus

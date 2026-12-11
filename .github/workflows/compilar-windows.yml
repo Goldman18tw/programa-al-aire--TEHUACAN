@@ -100,3 +100,83 @@ jobs:
             --title "Monitor Al Aire para Windows" \
             --notes "Descarga MonitorAlAire_Windows_exe.zip, descomprímelo y abre MonitorAlAire.exe. Ya incluye ffmpeg."
           gh release upload $TAG MonitorAlAire_Windows_exe.zip --clobber
+
+  instalador:
+    name: Instalador genérico (para otras PC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install -r MonitorAlAire_Windows/app/requirements.txt pyinstaller
+      - name: Descargar ffmpeg
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          Expand-Archive ff.zip ff
+          Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg.exe
+      - name: Compilar versión genérica (sin estaciones, Telegram ni correo)
+        shell: pwsh
+        run: |
+          cd MonitorAlAire_Windows/app
+          pyinstaller --noconfirm --windowed --name MonitorAlAire --icon icono.ico `
+            --add-data "fonts;fonts" --add-data "icono.ico;." `
+            --exclude-module tkinter monitor_app.py
+          New-Item -ItemType Directory dist\MonitorAlAire\ffmpeg | Out-Null
+          Copy-Item ..\..\ffmpeg.exe dist\MonitorAlAire\ffmpeg\
+      - name: Verificar que no lleve datos privados
+        shell: pwsh
+        run: |
+          $dist = "MonitorAlAire_Windows\app\dist\MonitorAlAire"
+          if (Test-Path "$dist\_internal\estaciones_iniciales.json") { throw "Lleva estaciones_iniciales.json" }
+          if (Test-Path "$dist\_internal\logos") { throw "Lleva logos de estaciones" }
+          $hit = Get-ChildItem $dist -Recurse -File | Where-Object { $_.Length -lt 50MB } |
+                 Select-String -Pattern "8784430014", "rboffairdetector", "148.228.50" -SimpleMatch -List
+          if ($hit) { $hit | Select-Object -First 5 | Out-String | Write-Host; throw "Se encontraron datos privados" }
+          Write-Host "Sin datos privados"
+      - name: Crear instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppVersion=1.0.${{ github.run_number }}" MonitorAlAire_Windows\instalador\MonitorAlAire.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item MonitorAlAire_Windows\instalador\salida\MonitorAlAire_Instalador.exe .
+      - name: Probar instalación, programa y desinstalación
+        shell: pwsh
+        run: |
+          Start-Process .\MonitorAlAire_Instalador.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=escritorio' -Wait
+          $app = Join-Path $env:LOCALAPPDATA "Programs\Monitor Al Aire"
+          if (-not (Test-Path "$app\MonitorAlAire.exe")) { throw "No se instaló" }
+          if (-not (Test-Path "$app\instalado.flag")) { throw "Falta instalado.flag" }
+          Start-Process "$app\MonitorAlAire.exe" -ArgumentList '--autoprueba',"$PWD\captura_instalado.png" -Wait
+          if (-not (Test-Path captura_instalado.png)) { throw "El programa instalado no abrió" }
+          $datos = Join-Path $env:APPDATA "Monitor Al Aire"
+          if (-not (Test-Path "$datos\monitor_aire.log")) { throw "No guardó sus datos en $datos" }
+          Write-Host "Datos en: $datos"
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "$app\MonitorAlAire.exe") { throw "No se desinstaló" }
+          Write-Host "Instalación, apertura y desinstalación OK"
+      - name: Empaquetar versión portátil genérica
+        shell: pwsh
+        run: Compress-Archive MonitorAlAire_Windows\app\dist\MonitorAlAire MonitorAlAire_Portatil.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonitorAlAire-instalador
+          path: |
+            MonitorAlAire_Instalador.exe
+            MonitorAlAire_Portatil.zip
+            captura_instalado.png
+      - name: Publicar en Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=instalador
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --target "$GITHUB_SHA" \
+            --title "Monitor Al Aire - Instalador para otras PC" \
+            --notes "Versión limpia (sin estaciones, Telegram ni correos). Descarga MonitorAlAire_Instalador.exe, ábrelo y sigue los pasos. Si no se puede instalar, usa MonitorAlAire_Portatil.zip: descomprímelo y abre MonitorAlAire.exe."
+          gh release upload $TAG MonitorAlAire_Instalador.exe MonitorAlAire_Portatil.zip --clobber
